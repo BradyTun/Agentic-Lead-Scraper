@@ -1,12 +1,107 @@
+<div align="center">
+
 # Brady's Scraper
 
-Brady's Scraper is a lead research workspace for B2B teams. An operator approves an Ideal Customer Profile, supplies a target and limits, then reviews companies against source evidence. The Python agent picks its next search, page, detail lookup, or assessment after seeing what earlier actions produced.
+**An adaptive, evidence-driven AI agent for B2B lead discovery.**
 
-[Architecture and execution diagrams](ARCHITECTURE.md)
+Research companies against an approved Ideal Customer Profile (ICP), within explicit time and cost limits, and review the evidence behind every qualification decision.
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-TypeScript-149ECA?logo=react&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+
+[Quick start](#run-the-workspace) · [Architecture](ARCHITECTURE.md) · [Data sources](#campaigns-and-data-sources) · [Evaluation](#develop-and-verify)
+
+</div>
+
+## Why this project exists
+
+Traditional lead scrapers collect records using predetermined searches. Brady's Scraper instead adapts its next research action to earlier results, remaining evidence gaps and campaign constraints. The goal is not simply to collect more records, but to discover companies that fit a specific business need and explain why they qualify.
+
+The model proposes context-dependent actions; the Python worker controls their execution. The system also supports local decision rules without an LLM API key.
+
+## Product capabilities
+
+| Capability | What it does |
+| :--- | :--- |
+| Business profiles & ICP | Draft, approve and version customer qualification criteria. |
+| Adaptive discovery | Select searches, pagination, detail retrieval and assessment based on prior outcomes. |
+| Evidence-based ranking | Track provenance, calculate deterministic fit and coverage, and flag missing or contradictory evidence. |
+| Campaign controls | Set qualification targets, time limits, model selection and cost boundaries; pause or cancel runs. |
+| Human review | Inspect source evidence, resolve potential duplicates and provide feedback without overwriting assessment history. |
+| Observability | Stream durable run events, inspect decisions and outcomes, and optionally emit OpenTelemetry traces. |
+| Export | Export eligible ranked leads to Excel, subject to source-specific restrictions. |
+
+## Agentic workflow
+
+```mermaid
+flowchart LR
+    A[Approve ICP] --> B[Freeze campaign settings]
+    B --> C[Build research context]
+    C --> D[Select next action]
+    D --> E{Validate action and budget}
+    E -->|Admitted| F[Search or assess]
+    F --> G[Persist evidence and scores]
+    G --> H{Stop condition met?}
+    H -->|No| C
+    H -->|Yes| I[Human review]
+    E -->|Limit reached| I
+```
+
+This is a simplified view of the research loop. See [ARCHITECTURE.md](ARCHITECTURE.md) for the actual execution, state, crash recovery and provenance diagrams.
+
+## Engineering highlights
+
+- **Bounded autonomy:** typed model actions, capability validation, deterministic fallback rules and state-aware dispatch.
+- **Cost-aware execution:** usage reservations under a run lock, rate ceilings and conservative accounting for interrupted paid requests.
+- **Recoverable workers:** database-backed leases, durable checkpoints and stale-worker fencing.
+- **Traceable decisions:** criterion-level evidence, separate fit and coverage scores, qualification gates and reviewable identity resolution.
+- **Resumable progress:** ordered server-sent events, with replay via Last-Event-ID.
+- **Evaluation:** fixed-strategy versus adaptive replay on labeled demo records under matching constraints.
+
+## Technology stack
+
+| Layer | Technology |
+| :--- | :--- |
+| Web application | React, TypeScript, Vite |
+| API | Python, FastAPI, Pydantic, Uvicorn |
+| Research engine | Python worker, typed tool actions, OpenRouter or local rules |
+| Persistence | SQLAlchemy, PostgreSQL 16, SQLite for local development, Alembic |
+| Integrations | HTTPX, public directory adapters, optional provider APIs |
+| Deployment & verification | Docker Compose, Nginx, pytest, Playwright, OpenTelemetry |
+
+## Source integrations at a glance
+
+| Source | Role |
+| :--- | :--- |
+| Wikidata, OpenStreetMap, GLEIF | Public discovery adapters for research and ranking, subject to availability and source policy. |
+| Registered public directories | Organization and establishment JSON-LD or supported static HTML links, with crawler-rule checks. |
+| Google Maps | Prepared native searches and optional Google Places previews; Geoapify fallback where configured. |
+| LinkedIn | Prepared native searches and optional public company-page previews via Brave Search. |
+
+Google Places and LinkedIn previews are display-only, not ranked lead ingestion. Source provenance and permissions determine which evidence may be stored, sent to models or exported. See [source configuration](#campaigns-and-data-sources) for details.
+
+## Explore the implementation
+
+| File | Responsibility |
+| :--- | :--- |
+| [worker.py](backend/bradys_scraper/worker.py) | Research execution and run lifecycle |
+| [strategy.py](backend/bradys_scraper/strategy.py) | Research decision strategy |
+| [model.py](backend/bradys_scraper/model.py) | Model integration |
+| [qualification.py](backend/bradys_scraper/qualification.py) | Qualification and scoring |
+| [repository.py](backend/bradys_scraper/repository.py) | Persistence and run operations |
+| [evaluate.py](backend/bradys_scraper/evaluate.py) | Offline evaluation |
+| [API](backend/bradys_scraper/api.py) | FastAPI endpoints |
+| [Frontend](frontend/src/) | Campaign workspace and review UI |
+| [Tests](backend/tests/) | Backend test suite |
 
 ## Run the workspace
 
 ```sh
+git clone https://github.com/BradyTun/Agentic-Lead-Scraper.git
+cd Agentic-Lead-Scraper
 docker compose up --build
 ```
 
@@ -71,4 +166,17 @@ npm run build
 ```
 
 Set `BRADYS_SCRAPER_TRACE_CONSOLE=1` on the worker to emit OpenTelemetry spans locally. The timeline shows decisions and outcomes. Structured logs and request spans use campaign and attempt IDs and omit raw prompts, credentials, and source payloads.
+
+## Scope and limitations
+
+- The seeded campaigns contain sample data, not verified live leads or production performance measurements.
+- Offline evaluation demonstrates behavior on a small labeled catalog; it does not establish real-world accuracy or business conversion rates.
+- Live provider availability, API credentials, quotas and source permissions affect research results.
+- Cancellation stops subsequent dispatch at execution boundaries; a paid request already admitted can still incur a charge.
+- Docker Compose is configured for local access. Review deployment security, secrets and access controls before exposing the workspace publicly.
+- This repository does not currently include an explicit license file.
+
+## Author
+
+Built by [Kyaw Ko Ko Tun (Brady)](https://github.com/BradyTun) · [Portfolio](https://kyawkokotun.com)
 
