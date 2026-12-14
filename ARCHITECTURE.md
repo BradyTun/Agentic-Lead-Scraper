@@ -14,7 +14,18 @@ flowchart TD
     SSE --> EVENTS[("Ordered run events")]
     ICP -->|"Freeze profile, rubric, model and limits"| RUN[("Campaign run<br/>Lease A� Deadline A� Checkpoint")]
 
+    RUN -->|"Approved categories and location"| PLATFORM["Campaign platform searches"]
+    PLATFORM -->|"Open prepared search"| NATIVE["Google Maps A� LinkedIn"]
+    PLATFORM -->|"Load page when requested"| PREVIEW["Google Places or Geoapify<br/>Public LinkedIn company pages"]
+    PREVIEW -->|"Attributed results, no-store"| WEB
+
+    WEB ~~~ RUN
+    RUN --> CLAIM
+    REVIEW ~~~ CLAIM
+    PREVIEW ~~~ CLAIM
+
     subgraph Worker["Python research worker"]
+        direction TB
         CLAIM["Claim due run"] --> GUARD{"Continue?"}
         GUARD -->|"Eligible"| CONTEXT["Build context<br/>Yield A� Gaps A� Limits"]
         CONTEXT --> DECIDE["Choose one action"]
@@ -30,7 +41,6 @@ flowchart TD
         ASSESS --> SCORE["Deterministic fit and coverage"]
     end
 
-    RUN --> CLAIM
     MODEL["OpenRouter<br/>Selected model and rate ceilings"] <-->|"Typed actions and usage"| DECIDE
     BUDGET --> LEDGER[("Usage ledger")]
     MODEL <--> ASSESS
@@ -49,11 +59,6 @@ flowchart TD
     RANK --> API
     SCORE --> EVENTS
     EVENTS --> CONTEXT
-
-    RUN -->|"Approved categories and location"| PLATFORM["Campaign platform searches"]
-    PLATFORM -->|"Open prepared search"| NATIVE["Google Maps A� LinkedIn"]
-    PLATFORM -->|"Load page when requested"| PREVIEW["Google Places or Geoapify<br/>Public LinkedIn company pages"]
-    PREVIEW -->|"Attributed results, no-store"| WEB
 
     classDef storage fill:#f1ecff,stroke:#7355c9,color:#272039
     classDef decision fill:#e5f5f0,stroke:#33846b,color:#18392f
@@ -95,6 +100,7 @@ sequenceDiagram
     Worker->>DB: Claim lease with row lock
     Worker->>DB: Recheck state and reserve model attempt
     alt Budget and deadline permit dispatch
+        rect rgba(229, 245, 240, 0.55)
         DB-->>Worker: Reservation committed
         Worker->>OR: Bounded tool-selection request
         alt Response received
@@ -110,14 +116,19 @@ sequenceDiagram
                 API-->>Operator: SSE event with durable ID
             end
         else Worker exits before settlement
+            rect rgba(255, 242, 220, 0.75)
             Note over DB,OR: Provider may have completed and billed the request.
             Worker->>DB: Next worker claims after lease expiry
             Worker->>DB: Mark interrupted attempt as unknown
             Note over Worker,DB: Preserve reservation and resume from last durable action.
+            end
+        end
         end
     else Request would exceed allowance
+        rect rgba(241, 236, 255, 0.55)
         DB-->>Worker: Dispatch denied
         Worker->>DB: Keep partial results and record stop reason
+        end
     end
 ```
 
