@@ -4,12 +4,12 @@
   gap: 3px;
   padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--control);
 }
 .overview-switch button {
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: transparent;
   color: var(--muted);
   padding: 7px 10px;
@@ -18,7 +18,7 @@
   white-space: nowrap;
 }
 .overview-switch button:hover { color: var(--ink); }
-.overview-switch button[aria-pressed="true"] { background: #3d3155; color: #f1e8ff; }
+.overview-switch button[aria-pressed="true"] { background: rgba(215,255,95,0.12); color: #d7ff5f; }
 
 .pro-overview { display: grid; gap: 12px; }
 .pro-overview .panel-heading { padding: 10px 13px; }
@@ -51,12 +51,12 @@
 .pro-view-nav button:hover { background: var(--raised); color: var(--ink); }
 .pro-view-nav button[aria-pressed="true"] {
   color: var(--primary-dark);
-  background: #a98bfa17;
+  background: rgba(215,255,95,0.07);
   border-bottom-color: var(--accent);
 }
 .pro-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .pro-metric {
-  --metric-accent: #c5abfa;
+  --metric-accent: #d7ff5f;
   display: grid;
   min-width: 0;
   gap: 4px;
@@ -66,8 +66,8 @@
   border-radius: var(--round);
   background: linear-gradient(146deg, color-mix(in srgb, var(--metric-accent) 13%, var(--paper)), var(--paper) 75%);
 }
-.pro-metric-candidates { --metric-accent: #a4c7ff; }
-.pro-metric-qualified { --metric-accent: #7ee4bc; }
+.pro-metric-candidates { --metric-accent: #8fd3ff; }
+.pro-metric-qualified { --metric-accent: #7ee6a0; }
 .pro-metric-spend { --metric-accent: #ffcb87; }
 .pro-metric-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ink); font-size: .83rem; font-weight: 680; }
 .pro-metric-top svg { color: var(--metric-accent); flex: 0 0 auto; }
@@ -102,25 +102,25 @@
   grid-template-rows: minmax(0, 1fr) 21px;
   height: 124px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: transparent;
   color: var(--muted);
   padding: 0 2px;
 }
-.pro-day:hover, .pro-day[aria-pressed="true"] { background: #a98bfa16; color: var(--ink); }
+.pro-day:hover, .pro-day[aria-pressed="true"] { background: rgba(215,255,95,0.08); color: var(--ink); }
 .pro-day-track { display: flex; justify-content: center; align-items: end; padding-bottom: 1px; }
-.pro-day-bar { display: block; width: min(100%, 34px); min-height: 2px; border-radius: 5px 5px 0 0; background: #9b7ee3; }
-.pro-day[aria-pressed="true"] .pro-day-bar { background: linear-gradient(#e0caff, #a784f4); }
+.pro-day-bar { display: block; width: min(100%, 34px); min-height: 2px; border-radius: 2px 2px 0 0; background: #8ea84a; }
+.pro-day[aria-pressed="true"] .pro-day-bar { background: linear-gradient(#e6ff8a, #d7ff5f); }
 .pro-day-label { align-self: center; text-align: center; font-size: .69rem; font-variant-numeric: tabular-nums; }
 
-.pro-outcome-track { display: flex; height: 13px; overflow: hidden; border-radius: 7px; background: var(--raised); }
+.pro-outcome-track { display: flex; height: 13px; overflow: hidden; border-radius: 4px; background: var(--raised); }
 .pro-outcome-track span { flex-basis: 0; }
-.pro-outcome-qualified { background: #73d9ae; }
-.pro-outcome-potential { background: #a98df2; }
-.pro-outcome-early { background: #79acf2; }
-.pro-outcome-review { background: #efbd70; }
-.pro-outcome-insufficient { background: #868ea6; }
-.pro-outcome-rejected { background: #e78da6; }
+.pro-outcome-qualified { background: #7ee6a0; }
+.pro-outcome-potential { background: #d7ff5f; }
+.pro-outcome-early { background: #8fd3ff; }
+.pro-outcome-review { background: #ffcb87; }
+.pro-outcome-insufficient { background: #7e8088; }
+.pro-outcome-rejected { background: #ff9fb3; }
 .pro-outcome-list { margin: 10px 0 0; }
 .pro-outcome-list > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
 .pro-outcome-list dt { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .81rem; }
@@ -200,7 +200,7 @@
   width: 100%;
   padding: 8px 4px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: transparent;
   color: var(--ink);
   text-align: left;
@@ -220,7 +220,7 @@
 .pro-workspace-table th, .pro-workspace-table td { padding: 6px 9px; }
 .pro-workspace-table tbody th { min-width: 150px; text-align: left; }
 .pro-workspace-table td .badge { font-size: .68rem; }
-.pro-row-selected { background: #a98bfa14; }
+.pro-row-selected { background: rgba(215,255,95,0.07); }
 .pro-row-button {
   display: block;
   width: 100%;
