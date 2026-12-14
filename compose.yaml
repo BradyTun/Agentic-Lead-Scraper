@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bradys_scraper}
+      POSTGRES_USER: ${POSTGRES_USER:-bradys_scraper}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bradys-scraper-local}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build: ./backend
+    environment: &backend-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-bradys_scraper}:${POSTGRES_PASSWORD:-bradys-scraper-local}@db/${POSTGRES_DB:-bradys_scraper}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-qwen/qwen3.5-flash-02-23}
+      OPENROUTER_INPUT_USD_PER_M: ${OPENROUTER_INPUT_USD_PER_M:-0.065}
+      OPENROUTER_OUTPUT_USD_PER_M: ${OPENROUTER_OUTPUT_USD_PER_M:-0.26}
+      GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
+      GOOGLE_PLACES_PREVIEW_APPROVED: ${GOOGLE_PLACES_PREVIEW_APPROVED:-false}
+      GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
+      LINKEDIN_ACCESS_TOKEN: ${LINKEDIN_ACCESS_TOKEN:-}
+      LINKEDIN_API_VERSION: ${LINKEDIN_API_VERSION:-202611}
+      BRAVE_SEARCH_API_KEY: ${BRAVE_SEARCH_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-c", "alembic upgrade head && python -m bradys_scraper.seed_demo && uvicorn bradys_scraper.api:app --host 0.0.0.0 --port 8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  worker:
+    build: ./backend
+    environment: *backend-env
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["python", "-m", "bradys_scraper.worker"]
+  web:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4173:8080"
+volumes:
+  postgres:
+
