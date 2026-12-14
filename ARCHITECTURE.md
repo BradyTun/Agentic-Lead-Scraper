@@ -6,7 +6,7 @@ Brady's Scraper uses the model for choices that depend on context. The worker ow
 
 ```mermaid
 flowchart TD
-    U["Operator"] --> WEB["React workspace<br/>Profiles · Campaigns · Review"]
+    U["Operator"] --> WEB["React workspace<br/>Simple / Pro · Profiles · Review"]
     WEB -->|"JSON commands and queries"| API["FastAPI"]
     API -->|"Approve immutable ICP"| ICP[("Business profile<br/>ICP versions")]
     ICP -->|"Freeze profile, rubric, model and limits"| RUN[("Campaign run<br/>Lease · Deadline · Checkpoint")]
@@ -34,7 +34,7 @@ flowchart TD
     DECIDE <-->|"Typed actions and usage"| MODEL["OpenRouter<br/>Selected model and rate ceilings"]
     BUDGET --> LEDGER[("Usage ledger")]
     ASSESS <--> MODEL
-    REGISTRY --> DIRECTORY["Wikidata · OpenStreetMap · GLEIF"]
+    REGISTRY --> DIRECTORY["Wikidata · OpenStreetMap · GLEIF<br/>Geoapify for Google Maps research"]
     REGISTRY --> WEBSITE["Registered public directories<br/>Validated URL and crawler rules"]
     DIRECTORY --> POLICY{"Field provenance and<br/>storage / model permissions"}
     WEBSITE --> POLICY
@@ -52,7 +52,7 @@ flowchart TD
 
     RUN -->|"Approved categories and location"| PLATFORM["Campaign platform searches"]
     PLATFORM -->|"Open prepared search"| NATIVE["Google Maps · LinkedIn"]
-    PLATFORM -->|"Load page when requested"| PREVIEW["Google Places · Public LinkedIn company pages"]
+    PLATFORM -->|"Load page when requested"| PREVIEW["Google Places or Geoapify<br/>Public LinkedIn company pages"]
     PREVIEW -->|"Attributed results, no-store"| WEB
 
     classDef storage fill:#f1ecff,stroke:#7355c9,color:#272039
@@ -63,9 +63,20 @@ flowchart TD
     class MODEL,DIRECTORY,WEBSITE,NATIVE,PREVIEW external
 ```
 
-The registry maps ranking source IDs to capabilities and adapters. The worker resolves custom-source IDs from the database when it loads a run. Campaigns save Google Maps and LinkedIn selections separately as `platform_sources`. The API derives up to six searches from the approved categories and industries and the campaign location. The **Live data** cards on Data sources open the campaign form.
+The registry maps ranking source IDs to capabilities and adapters. The worker resolves custom-source IDs from the database when it loads a run. Campaigns save Google Maps and LinkedIn selections as `platform_sources`. With Geoapify configured, launching with Google Maps selected adds `google_maps` to the ranking sources in the run snapshot. The worker collects place evidence from Geoapify for that source. The API derives up to six preview queries from the approved categories, industries, and campaign location.
 
-The results page opens prepared searches on the provider sites. When credentials are configured, it can also request one page at a time from `POST /api/campaigns/{campaign_id}/platforms/{provider}/results`. Google Maps pages come from Places Text Search. LinkedIn pages come from a web search scoped to public LinkedIn company URLs. These responses are sent with `Cache-Control: no-store` and displayed outside lead ranking. The discovery adapters record the evidence used for ranking, deduplication, and Excel export.
+Preview-only campaigns open prepared searches on the provider sites and can request one page at a time from `POST /api/campaigns/{campaign_id}/platforms/{provider}/results`. Google Maps previews use Places Text Search with a Geoapify fallback. LinkedIn previews use a web search scoped to public company URLs. Responses use `Cache-Control: no-store`. Ranked leads retain source evidence and follow the export allowlist.
+
+## Pro workspace read paths
+
+| View | API and refresh behavior |
+| --- | --- |
+| Dashboard and Usage | `GET /api/campaigns` supplies the summaries used for date and type filters, targets, market totals, source usage, and the usage ledger. Campaign summaries poll about every two seconds while runs are active and every five seconds otherwise. |
+| Campaigns | Selecting a row loads `GET /api/campaigns/{campaign_id}` for its timeline, source calls, and stop reason. Active details refresh about every four seconds. The dedicated run page also listens to `GET /api/runs/{run_id}/events` over SSE. |
+| Leads | The selected campaign loads `GET /api/campaigns/{campaign_id}/leads`. Selecting a candidate loads `GET /api/leads/{lead_id}` for rubric checks and supporting facts. While that run is active, these views refresh about every four seconds. |
+| AI Models | `GET /api/models` lists compatible models and pricing. `PUT /api/models/default` saves the workspace default. Launch snapshots the chosen model and its rate ceilings. |
+
+The browser applies the Pro date and campaign-type filters to the returned campaign summaries. The Leads view loads a single selected campaign and fetches full evidence for the selected lead.
 
 ## Paid request and crash recovery
 
@@ -139,7 +150,7 @@ stateDiagram-v2
 
 The campaign target counts qualified companies. Multiple establishments can support the same company without multiplying its count. Unresolved identity and material contradictions are visible as review work. Operator feedback has its own history and leaves model assessment history intact.
 
-The seed command creates two completed Yangon demo campaigns with 100 sample leads each. The workspace lists their lead counts and marks both as **Demo**. The dashboard's qualified-lead metric counts live campaigns.
+The seed command can create two completed Yangon demo campaigns with 100 sample leads each. They are marked **Demo**. Simple mode shows a live qualified-lead total. Pro mode aggregates the campaign type and date range selected by the operator.
 
 ## Provenance model
 

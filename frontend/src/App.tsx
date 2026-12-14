@@ -11,10 +11,15 @@ import { CampaignForm, RunView } from './CampaignViews'
 import { ReviewView, SourcesView } from './ReviewViews'
 import { ProOverview } from './ProOverview'
 
+type OverviewMode = 'simple' | 'pro'
+
 function readRoute() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?')
   const [view, id] = path.split('/')
-  return { view: view || 'overview', id: id || '', audienceId: new URLSearchParams(query).get('audience') || '' }
+  const params = new URLSearchParams(query)
+  const mode = params.get('mode')
+  const overviewMode: OverviewMode | null = mode === 'simple' || mode === 'pro' ? mode : null
+  return { view: view || 'overview', id: id || '', audienceId: params.get('audience') || '', overviewMode }
 }
 
 const navigation = [
@@ -62,7 +67,7 @@ export function App() {
         <span className="local-status"><span className="tiny-dot green-dot" />Local workspace</span>
       </div>
       <main id="view-root" className="content" tabIndex={-1}>
-        {route.view === 'overview' && <Overview />}
+        {route.view === 'overview' && <Overview key={route.overviewMode || 'overview'} requestedMode={route.overviewMode} />}
         {route.view === 'campaigns' && <CampaignList />}
         {(route.view === 'profiles' || route.view === 'profile') && <ProfileView key={route.id || 'profiles'} profileId={route.view === 'profile' ? route.id : ''}
           modelAvailable={Boolean(sources.value?.openrouter_available)} />}
@@ -71,7 +76,7 @@ export function App() {
         {route.view === 'results' && <ReviewView key={route.id} id={route.id} />}
         {route.view === 'models' && <ModelsView onSaved={refresh} />}
         {route.view === 'sources' && <SourcesView data={sources.value} loading={sources.loading} error={sources.error} refresh={refresh} />}
-        {!viewLabels[route.view] && <Overview />}
+        {!viewLabels[route.view] && <Overview requestedMode={null} />}
       </main>
     </div>
   </div>
@@ -143,13 +148,15 @@ function CampaignTable({ items, filtered = false }: { items: Campaign[]; filtere
   </tbody></table></div>
 }
 
-function Overview() {
+function Overview({ requestedMode }: { requestedMode: OverviewMode | null }) {
   const campaigns = useCampaigns()
-  const [mode, setMode] = useState(() => localStorage.getItem('bradys-scraper-overview') === 'simple' ? 'simple' : 'pro')
+  const [mode, setMode] = useState(() => requestedMode ?? (localStorage.getItem('bradys-scraper-overview') === 'simple' ? 'simple' : 'pro'))
 
-  function choose(next: 'simple' | 'pro') {
-    setMode(next)
-    localStorage.setItem('bradys-scraper-overview', next)
+  useEffect(() => { localStorage.setItem('bradys-scraper-overview', mode) }, [mode])
+
+  function choose(next: OverviewMode) {
+    if (requestedMode) location.hash = `overview?mode=${next}`
+    else setMode(next)
   }
 
   return <>

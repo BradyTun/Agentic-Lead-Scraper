@@ -37,7 +37,7 @@ The model proposes context-dependent actions; the Python worker controls their e
 ## Agentic workflow
 
 ```mermaid
-flowchart LR
+flowchart TB
     A[Approve ICP] --> B[Freeze campaign settings]
     B --> C[Build research context]
     C --> D[Select next action]
@@ -78,10 +78,10 @@ This is a simplified view of the research loop. See [ARCHITECTURE.md](ARCHITECTU
 | :--- | :--- |
 | Wikidata, OpenStreetMap, GLEIF | Public discovery adapters for research and ranking, subject to availability and source policy. |
 | Registered public directories | Organization and establishment JSON-LD or supported static HTML links, with crawler-rule checks. |
-| Google Maps | Prepared native searches and optional Google Places previews; Geoapify fallback where configured. |
-| LinkedIn | Prepared native searches and optional public company-page previews via Brave Search. |
+| Google Maps | Prepared native searches and optional Google Places previews. When configured, Geoapify also supplies map evidence for ranked campaigns. |
+| LinkedIn | Prepared native searches and optional public company-page previews. |
 
-Google Places and LinkedIn previews are display-only, not ranked lead ingestion. Source provenance and permissions determine which evidence may be stored, sent to models or exported. See [source configuration](#campaigns-and-data-sources) for details.
+Google Places and LinkedIn previews are display-only. Source provenance and permissions determine which evidence may be stored, sent to models or exported. See [source configuration](#campaigns-and-data-sources) for details.
 
 ## Explore the implementation
 
@@ -97,6 +97,41 @@ Google Places and LinkedIn previews are display-only, not ranked lead ingestion.
 | [Frontend](frontend/src/) | Campaign workspace and review UI |
 | [Tests](backend/tests/) | Backend test suite |
 
+## System design
+
+```mermaid
+flowchart TB
+    browser["Operator · React workspace<br/>Simple mode and Pro dashboards"]
+    edge["Web entry point · Nginx or Vite<br/>Forward requests under /api"]
+    launch["FastAPI launch<br/>Validate approved ICP, sources, model and limits"]
+    snapshot[("PostgreSQL / SQLite<br/>Persist immutable run snapshot and initial event")]
+    claim["Research worker<br/>Claim next due run under a lease"]
+    plan["Action planner<br/>OpenRouter typed decision or local rules"]
+    checks["Dispatch policy<br/>Validate capability, lease, deadline and spend"]
+    sources["Source adapters<br/>HTTPS directory, registry and map lookups"]
+    rank["Evidence processing<br/>Deduplicate companies, score fit and coverage"]
+    commit[("Atomic commit<br/>Leads, evidence, usage, checkpoint and events")]
+    review["FastAPI read paths<br/>Poll campaign summaries, stream SSE and export eligible leads"]
+    preview["On-demand discovery<br/>Maps and public company-page previews"]
+
+    browser --> edge --> launch --> snapshot --> claim --> plan --> checks
+    checks -->|"Admitted action"| sources --> rank --> commit
+    checks -.->|"Pause, cancel or stop"| commit
+    commit -.->|"Next eligible action"| claim
+    commit --> review
+    review -.->|"JSON responses and SSE"| browser
+    launch -.->|"Preview-only flow"| preview
+
+    classDef storage fill:#ede9fe,stroke:#7c59b7,color:#241736
+    classDef guard fill:#e1f5ee,stroke:#3e8b70,color:#183b2f
+    classDef integration fill:#ffeed9,stroke:#aa7548,color:#422a15
+    class snapshot,commit storage
+    class checks guard
+    class plan,sources,preview integration
+```
+
+The database is the handoff between the API and worker. The API saves an approved rubric, selected model, and run limits at launch. The worker commits evidence, scores, and a checkpoint as it progresses. Pro mode polls campaign summaries, and the campaign run page streams ordered events over SSE. [Architecture and execution diagrams](ARCHITECTURE.md)
+
 ## Run the workspace
 
 ```sh
@@ -109,6 +144,19 @@ Open [Brady's Scraper](http://127.0.0.1:4173). The API is proxied under `/api` a
 
 When reusing an existing Docker database volume, set `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` in `.env` to the values used when the volume was initialized.
 
+## Overview modes
+
+Open [Pro mode](http://127.0.0.1:4173/#overview?mode=pro) or [Simple mode](http://127.0.0.1:4173/#overview?mode=simple) directly. The browser remembers the last mode.
+
+| Pro view | What it shows |
+| --- | --- |
+| **Dashboard** | Live totals, an interactive activity chart, qualification outcomes, source and model usage, run health, lead targets, target markets, and the campaign queue. |
+| **Campaigns** | Search, status filters, and sorting by recency, qualified leads, or spend. Select a row to inspect target progress, source calls, stop reason, and recent run activity. |
+| **Leads** | Search and filter the ranked candidates from one campaign. Sort by fit or coverage, then select a lead to inspect its qualification checks and source evidence. |
+| **Usage** | Budgets, reported charges, reserved spend, input and output tokens, and a per-campaign usage ledger. |
+
+The date and campaign-type filters apply across Pro views. Selecting a market opens the Campaigns view filtered to that location. Use **Review ranked leads** to open the workflow for operator feedback and export.
+
 ## Campaigns and data sources
 
 **Yangon hospitality** and **Yangon employers** are seeded demo campaigns with 100 sample leads each. All built-in sample profiles target Yangon, Myanmar. Choose a profile and approved ICP to start a live campaign. OpenStreetMap searches named establishments in supported cities including Yangon, and GLEIF searches active organizations by city and optional name. These sources require outbound HTTPS. [OpenStreetMap copyright](https://www.openstreetmap.org/copyright) · [GLEIF API](https://www.gleif.org/en/lei-data/gleif-api)
@@ -119,13 +167,13 @@ Select **Research model** when creating a campaign or drafting an ICP. The model
 
 Use **AI Models** to compare rates and set the workspace default. A per-campaign choice overrides the default.
 
-Set **Maximum duration** in minutes or seconds. The campaign stores the limit in seconds and accepts 15 seconds to 30 minutes. If every ranking source fails, the campaign timeline lists the error for each attempted source. The prepared Google Maps and LinkedIn searches remain available in campaign results when selected.
+Set **Maximum duration** in minutes or seconds. The campaign stores the limit in seconds and accepts 15 seconds to 30 minutes. If every ranking source fails, the campaign timeline lists the attempted sources and their errors.
 
-**Data sources** shows Google Maps and LinkedIn cards with **Live data** badges. Choose **Use in a campaign** to open the campaign form. Both platforms are selected by default under **Campaign data sources**. The results page builds searches from the approved customer categories and campaign location. With `GEOAPIFY_API_KEY` configured, a campaign with Google Maps selected also collects and ranks candidates from the fallback map data.
+Choose **Use in a campaign** on a Data sources card to open the campaign form. Both platforms are selected by default under **Campaign data sources**. A preview-only campaign prepares searches from the approved categories and campaign location. With `GEOAPIFY_API_KEY` configured, selecting Google Maps adds fallback map data as a ranking source. Ranked results show the candidates and their source records.
 
 **Open Google Maps** and **Open LinkedIn** use those prepared searches on the providers' own sites. To load results inside the app, configure `GOOGLE_PLACES_API_KEY` and `GOOGLE_PLACES_PREVIEW_APPROVED=true` for Google Maps, or `BRAVE_SEARCH_API_KEY` for public LinkedIn company-page search. Set `GEOAPIFY_API_KEY` to let the Google Maps panel fall back to Geoapify for supported place categories when Google Places is unavailable. Google Places and LinkedIn search previews are display-only. Ranked leads containing OpenStreetMap or fallback map data are omitted from Excel. [Google Places policies](https://developers.google.com/maps/documentation/places/web-service/policies) · [Geoapify Places API](https://apidocs.geoapify.com/docs/places/places/)
 
-Ranked leads can be **Qualified**, **Potentially Qualified**, or an **Early Match**. An Early Match has evidence for a required criterion and limited overall coverage. Only Qualified leads count toward the campaign target.
+Ranked leads can be **Qualified**, **Potentially Qualified**, or an **Early Match**. An Early Match has evidence for a required criterion and limited overall coverage. Only Qualified leads count toward the campaign target. **Evidence coverage** is the share of rubric weight that could be assessed. If industry and location account for 80% of the rubric, candidates with evidence for those same two criteria can all have 80% coverage.
 
 ## Develop and verify
 
