@@ -6,35 +6,35 @@ Brady's Scraper uses the model for choices that depend on context. The worker ow
 
 ```mermaid
 flowchart TD
-    U["Operator"] --> WEB["React workspace<br/>Simple / Pro · Profiles · Review"]
+    U["Operator"] --> WEB["React workspace<br/>Simple / Pro A� Profiles A� Review"]
     WEB -->|"JSON commands and queries"| API["FastAPI"]
     API -->|"Approve immutable ICP"| ICP[("Business profile<br/>ICP versions")]
-    ICP -->|"Freeze profile, rubric, model and limits"| RUN[("Campaign run<br/>Lease · Deadline · Checkpoint")]
+    API --> REVIEW["Review service"]
     WEB <-->|"Resume from Last-Event-ID"| SSE["Server-Sent Events"]
     SSE --> EVENTS[("Ordered run events")]
-    API -->|"Operator feedback and merge review"| REVIEW["Review service"]
+    ICP -->|"Freeze profile, rubric, model and limits"| RUN[("Campaign run<br/>Lease A� Deadline A� Checkpoint")]
 
     subgraph Worker["Python research worker"]
         CLAIM["Claim due run"] --> GUARD{"Continue?"}
-        GUARD -->|"Eligible"| CONTEXT["Build context<br/>Yield · Gaps · Limits"]
+        GUARD -->|"Eligible"| CONTEXT["Build context<br/>Yield A� Gaps A� Limits"]
         CONTEXT --> DECIDE["Choose one action"]
         DECIDE --> VALIDATE{"Valid capability,<br/>arguments and state?"}
         VALIDATE -->|"Invalid model action"| REPLAY["Local decision rules"]
         REPLAY --> DECIDE
         VALIDATE -->|"Valid"| BUDGET["Reserve cost under run lock"]
         BUDGET --> DISPATCH{"Action"}
-        GUARD -->|"Pause, cancel or finish"| EVENTS
         DISPATCH -->|"Search, page or detail"| REGISTRY["Source adapter registry"]
         DISPATCH -->|"Assess evidence"| ASSESS["Evidence-linked rubric assessment"]
         DISPATCH -->|"Stop"| EVENTS
+        GUARD -->|"Pause, cancel or finish"| EVENTS
         ASSESS --> SCORE["Deterministic fit and coverage"]
     end
 
     RUN --> CLAIM
-    DECIDE <-->|"Typed actions and usage"| MODEL["OpenRouter<br/>Selected model and rate ceilings"]
+    MODEL["OpenRouter<br/>Selected model and rate ceilings"] <-->|"Typed actions and usage"| DECIDE
     BUDGET --> LEDGER[("Usage ledger")]
-    ASSESS <--> MODEL
-    REGISTRY --> DIRECTORY["Wikidata · OpenStreetMap · GLEIF<br/>Geoapify for Google Maps research"]
+    MODEL <--> ASSESS
+    REGISTRY --> DIRECTORY["Wikidata A� OpenStreetMap A� GLEIF<br/>Geoapify for Google Maps research"]
     REGISTRY --> WEBSITE["Registered public directories<br/>Validated URL and crawler rules"]
     DIRECTORY --> POLICY{"Field provenance and<br/>storage / model permissions"}
     WEBSITE --> POLICY
@@ -42,16 +42,16 @@ flowchart TD
     POLICY --> EVIDENCE[("Source records and evidence")]
     IDENTITY --> BRANCH[("Company and establishment")]
     IDENTITY --> AMBIGUOUS[("Potential duplicate pair")]
+    SCORE --> RANK[("Ranked campaign leads<br/>Assessments A� Feedback")]
     EVIDENCE --> SCORE
     AMBIGUOUS --> REVIEW
     REVIEW --> SCORE
-    SCORE --> RANK[("Ranked campaign leads<br/>Assessments · Feedback")]
     RANK --> API
     SCORE --> EVENTS
     EVENTS --> CONTEXT
 
     RUN -->|"Approved categories and location"| PLATFORM["Campaign platform searches"]
-    PLATFORM -->|"Open prepared search"| NATIVE["Google Maps · LinkedIn"]
+    PLATFORM -->|"Open prepared search"| NATIVE["Google Maps A� LinkedIn"]
     PLATFORM -->|"Load page when requested"| PREVIEW["Google Places or Geoapify<br/>Public LinkedIn company pages"]
     PREVIEW -->|"Attributed results, no-store"| WEB
 
@@ -91,33 +91,33 @@ sequenceDiagram
     participant Source as Source adapter
 
     Operator->>API: Launch approved campaign
-    API->>DB: Write run snapshot, deadline, Planning event
+    API->>DB: Persist run snapshot, deadline, Planning event
     Worker->>DB: Claim lease with row lock
     Worker->>DB: Recheck state and reserve model attempt
-    alt Remaining budget and deadline allow the request
-        DB-->>Worker: Commit pending reservation
-        Worker->>OR: Bounded tool selection request
-        alt Model response received
+    alt Budget and deadline permit dispatch
+        DB-->>Worker: Reservation committed
+        Worker->>OR: Bounded tool-selection request
+        alt Response received
             OR-->>Worker: Typed decision and usage
-            Worker->>DB: Settle usage and retain valid decision
-            Worker->>DB: Save pending action and decision event
-            Worker->>DB: Recheck lease, deadline and pause or cancel
-            opt Source action admitted
-                Worker->>Source: Search, fetch page or retrieve record
-                Source-->>Worker: Records, cursor or typed failure
-                Worker->>DB: Commit evidence, scores, usage and checkpoint
-                DB-->>API: Progress event visible
+            Worker->>DB: Settle usage and keep valid decision
+            Worker->>DB: Record pending action and decision event
+            Worker->>DB: Recheck lease, deadline, pause/cancel
+            opt Source action allowed
+                Worker->>Source: Search, fetch page, or retrieve record
+                Source-->>Worker: Records, cursor, or typed failure
+                Worker->>DB: Commit evidence, scores, usage, checkpoint
+                DB-->>API: Progress event available
                 API-->>Operator: SSE event with durable ID
             end
         else Worker exits before settlement
-            Note over DB,OR: The provider may have completed and billed the request.
-            Worker->>DB: Next worker claims after lease expires
-            Worker->>DB: Mark interrupted attempt unknown
-            Note over Worker,DB: Keep its reservation and resume from the last durable action.
+            Note over DB,OR: Provider may have completed and billed the request.
+            Worker->>DB: Next worker claims after lease expiry
+            Worker->>DB: Mark interrupted attempt as unknown
+            Note over Worker,DB: Preserve reservation and resume from last durable action.
         end
-    else Request exceeds the remaining allowance
-        DB-->>Worker: No dispatch
-        Worker->>DB: Retain partial results and set stop reason
+    else Request would exceed allowance
+        DB-->>Worker: Dispatch denied
+        Worker->>DB: Keep partial results and record stop reason
     end
 ```
 
@@ -127,21 +127,21 @@ Claiming work is separate from dispatch. The lease fences stale workers at commi
 
 ```mermaid
 stateDiagram-v2
+    direction TB
     [*] --> Draft
     Draft --> Planning: launch with ranking sources
-    Planning --> Running: worker claims lease
-    state "Awaiting Review" as AwaitingReview
     Draft --> AwaitingReview: launch with platform searches only
+    Planning --> Running: worker claims lease
     Planning --> Paused: pause
+    Planning --> AwaitingReview: deadline before dispatch
+    Planning --> Cancelled: cancel
     Running --> Paused: pause at boundary
+    Running --> AwaitingReview: target, cap or normal exhaustion
+    Running --> Cancelled: cancel at boundary
+    Running --> Failed: unrecoverable error or total source failure
     Paused --> Running: resume with original deadline
     Paused --> AwaitingReview: original deadline reached
-    Planning --> AwaitingReview: deadline before dispatch
-    Running --> AwaitingReview: target, cap or normal exhaustion
-    Planning --> Cancelled: cancel
-    Running --> Cancelled: cancel at boundary
     Paused --> Cancelled: cancel
-    Running --> Failed: unrecoverable error or total source failure
     AwaitingReview --> Completed: operator completes review
     Completed --> [*]
     Cancelled --> [*]
@@ -162,15 +162,15 @@ erDiagram
     CAMPAIGN_RUN ||--o{ CAMPAIGN_LEAD : ranks
     CAMPAIGN_RUN ||--o{ RUN_EVENT : emits
     CAMPAIGN_RUN ||--o{ USAGE_ENTRY : meters
+    CAMPAIGN_LEAD ||--o{ ASSESSMENT : versions
+    CAMPAIGN_LEAD ||--o{ FEEDBACK : receives
+    CAMPAIGN_LEAD ||--o{ DUPLICATE_REVIEW : left_candidate
+    CAMPAIGN_LEAD ||--o{ DUPLICATE_REVIEW : right_candidate
+    COMPANY ||--o{ CAMPAIGN_LEAD : qualifies
     COMPANY ||--o{ ESTABLISHMENT : operates
     COMPANY ||--o{ SOURCE_RECORD : links
     ESTABLISHMENT o|--o{ SOURCE_RECORD : identifies
     SOURCE_RECORD ||--o{ EVIDENCE : supports
-    COMPANY ||--o{ CAMPAIGN_LEAD : qualifies
-    CAMPAIGN_LEAD ||--o{ ASSESSMENT : versions
-    CAMPAIGN_LEAD ||--o{ DUPLICATE_REVIEW : left_candidate
-    CAMPAIGN_LEAD ||--o{ DUPLICATE_REVIEW : right_candidate
-    CAMPAIGN_LEAD ||--o{ FEEDBACK : receives
 ```
 
 - Assessment data references only evidence for that run. Fit is the weighted average of known criteria. Coverage is the weight of known criteria divided by total weight. A mandatory mismatch, ambiguity, or coverage gap can block qualification even when known criteria score well.
