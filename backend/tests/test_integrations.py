@@ -5,10 +5,12 @@ import httpx
 import pytest
 
 from bradys_scraper import settings
-from bradys_scraper.contracts import SearchQuery
-from bradys_scraper.model import OpenRouter
-from bradys_scraper.open_directory import OpenDirectory
-from bradys_scraper.sources import FSASource, ToolError, checked_json, places_preview
+from bradys_scraper.research.contracts import SearchQuery
+from bradys_scraper.integrations.openrouter import OpenRouter
+from bradys_scraper.sources.open_directory import OpenDirectory
+from bradys_scraper.sources.fsa import FSASource
+from bradys_scraper.integrations.http import ToolError, checked_json
+from bradys_scraper.sources.previews import places_preview
 
 
 def test_public_directory_normalizes_provider_reference_links():

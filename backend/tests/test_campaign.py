@@ -8,12 +8,16 @@ import pytest
 from sqlalchemy import select
 
 from bradys_scraper import settings
-from bradys_scraper.database import Evidence, Lead, Run, Usage, transaction
-from bradys_scraper.model import ModelResult, OpenRouter, Receipt
-from bradys_scraper.qualification import deterministic_states, score
-from bradys_scraper.repository import evidence_for, ingest
-from bradys_scraper.sources import Capability, FSASource, Fact, Record, ToolError, adapters
-from bradys_scraper.worker import ResearchWorker
+from bradys_scraper.persistence.models import Evidence, Lead, Run, Usage
+from bradys_scraper.persistence.database import transaction
+from bradys_scraper.integrations.openrouter import ModelResult, OpenRouter, Receipt
+from bradys_scraper.research.qualification import deterministic_states, score
+from bradys_scraper.persistence.repository import evidence_for, ingest
+from bradys_scraper.sources.contracts import Capability, Fact, Record
+from bradys_scraper.sources.fsa import FSASource
+from bradys_scraper.integrations.http import ToolError
+from bradys_scraper.sources.registry import adapters
+from bradys_scraper.research.worker import ResearchWorker
 
 from conftest import campaign, control, drain
 

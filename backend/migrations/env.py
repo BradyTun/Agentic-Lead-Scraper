@@ -1,6 +1,7 @@
 from alembic import context
 
-from bradys_scraper.database import engine, Base
+from bradys_scraper.persistence.database import engine
+from bradys_scraper.persistence.models import Base
 
 
 if context.is_offline_mode():

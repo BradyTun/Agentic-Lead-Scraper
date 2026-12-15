@@ -4,15 +4,21 @@ import socket
 import httpx
 import pytest
 
-from bradys_scraper import api, model, settings, website_source
-from bradys_scraper.contracts import SearchQuery
-from bradys_scraper.database import Run, transaction
-from bradys_scraper.live_sources import GLEIF, OpenStreetMap
-from bradys_scraper.geoapify import MapListings
-from bradys_scraper.seed_demo import seed
-from bradys_scraper.sources import linkedin_company_search
-from bradys_scraper.sources import ToolError, adapters, linkedin_preview
-from bradys_scraper.worker import ResearchWorker
+from bradys_scraper import settings
+from bradys_scraper.integrations import openrouter as model
+from bradys_scraper.sources import website as website_source
+from bradys_scraper.api import models, platforms, source_config
+from bradys_scraper.research.contracts import SearchQuery
+from bradys_scraper.persistence.models import Run
+from bradys_scraper.persistence.database import transaction
+from bradys_scraper.sources.live_directories import GLEIF, OpenStreetMap
+from bradys_scraper.sources.geoapify import MapListings
+from bradys_scraper.demo.seed import seed
+from bradys_scraper.sources.previews import linkedin_company_search
+from bradys_scraper.integrations.http import ToolError
+from bradys_scraper.sources.registry import adapters
+from bradys_scraper.sources.previews import linkedin_preview
+from bradys_scraper.research.worker import ResearchWorker
 
 from conftest import campaign, control, drain
 
@@ -26,7 +32,7 @@ DIRECTORY = """<script type="application/ld+json">
 
 
 def test_new_campaigns_only_offer_live_sources(client, monkeypatch):
-    monkeypatch.setattr(api, "registry", adapters())
+    monkeypatch.setattr(source_config, "registry", adapters())
     assert all(source["mode"] == "live" for source in client.get("/api/sources").json()["sources"])
     icp = client.post("/api/examples/pos").json()["icp"]["id"]
     client.post(f"/api/icps/{icp}/approve")
@@ -140,7 +146,7 @@ def test_workspace_model_default_is_validated_and_snapshotted(client, monkeypatc
     rates = {"model": chosen, "input": "0.15", "output": "0.6"}
     monkeypatch.setattr(settings, "MODEL_KEY", "test-token")
     monkeypatch.setattr(model, "model_catalog", lambda: {chosen: rates})
-    monkeypatch.setattr(api, "model_catalog", lambda: {chosen: rates})
+    monkeypatch.setattr(models, "model_catalog", lambda: {chosen: rates})
 
     assert client.put("/api/models/default", json={"model": "unknown"}).status_code == 422
     assert client.put("/api/models/default", json={"model": chosen}).json() == {"default_model": chosen}
@@ -174,7 +180,7 @@ def test_platform_only_campaign_uses_approved_yangon_search(client, monkeypatch)
         assert cursor == "next"
         return {"places": [{"id": "place", "displayName": {"text": "Example cafe"}}]}
 
-    monkeypatch.setattr(api, "places_preview", places)
+    monkeypatch.setattr(platforms, "places_preview", places)
     response = client.post(f"/api/campaigns/{launched['id']}/platforms/google_maps/results",
                            json={"search_index": 0, "cursor": "next"})
     assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
@@ -235,7 +241,7 @@ def test_campaign_places_fallback(monkeypatch, google_key, google_status, cursor
         }} for index in range(10)]})
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as provider:
-        result = api.campaign_places(provider, "fine dining in Yangon, Myanmar", "Yangon, Myanmar", cursor)
+        result = platforms.campaign_places(provider, "fine dining in Yangon, Myanmar", "Yangon, Myanmar", cursor)
 
     assert calls == hosts
     if offset is None:

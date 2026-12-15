@@ -4,18 +4,21 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
-from bradys_scraper import api, database, worker
+from bradys_scraper.persistence import database
+from bradys_scraper.research import worker
+from bradys_scraper.api import source_config
 from bradys_scraper.api import app
-from bradys_scraper.database import Base, Run, transaction
-from bradys_scraper.worker import ResearchWorker
-from bradys_scraper.sources import adapters
+from bradys_scraper.persistence.models import Base, Run
+from bradys_scraper.persistence.database import transaction
+from bradys_scraper.research.worker import ResearchWorker
+from bradys_scraper.sources.registry import adapters
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'test.sqlite'}")
     monkeypatch.setattr(database, "engine", engine)
-    monkeypatch.setattr(api, "registry", adapters(include_fixtures=True))
+    monkeypatch.setattr(source_config, "registry", adapters(include_fixtures=True))
     monkeypatch.setattr(worker, "adapters", lambda: adapters(include_fixtures=True))
     monkeypatch.setenv("BRADYS_SCRAPER_RAISE_WORKER_ERRORS", "1")
     Base.metadata.create_all(engine)

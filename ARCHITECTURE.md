@@ -2,6 +2,18 @@
 
 Brady's Scraper uses the model for choices that depend on context. The worker owns which tools can run, whether the next request fits the budget, what evidence can be used, and when a run stops. Live campaigns can use local decision rules or a selected OpenRouter model.
 
+## Where to make changes
+
+| Area | Location |
+| --- | --- |
+| HTTP endpoints | `backend/bradys_scraper/api/` contains FastAPI routers for campaigns, profiles and ICPs, lead review, run events, models, and sources. `app.py` registers the routers and middleware. |
+| Campaign execution | `backend/bradys_scraper/research/` contains the worker, run state transitions, planning, qualification, and export rules. |
+| Data storage | `backend/bradys_scraper/persistence/` contains SQLAlchemy models, sessions, and queries. Alembic revisions live in `backend/migrations/`. |
+| Providers | `backend/bradys_scraper/sources/` contains source adapters, their registry, and platform previews. `integrations/` contains OpenRouter and the shared HTTP transport. |
+| Demo and evaluation | `backend/bradys_scraper/demo/` contains fixtures, workspace seeding, and offline evaluation. |
+| Workspace UI | `frontend/src/app/` contains the navigation and routing. `frontend/src/features/` contains campaigns, overview dashboards, profiles, models, sources, and review. Feature folders own their screens and supporting components. |
+| Shared frontend code | `frontend/src/shared/` contains the API client and response types, reusable hooks and UI, and formatting. Global styles live in `frontend/src/styles/`. |
+
 ## From an approved ICP to a ranked company
 
 ```mermaid
